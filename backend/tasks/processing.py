@@ -8,7 +8,7 @@ import asyncio
 from typing import Dict, Any, Optional
 from celery import current_task
 from pathlib import Path
-
+import time
 from backend.core.celery_app import celery_app
 from backend.services.websocket_notification_service import notification_service
 from backend.services.processing_service import ProcessingService
@@ -66,6 +66,7 @@ def process_video_pipeline(self, project_id: str, input_video_path: str, input_s
     Returns:
         处理结果
     """
+    logger.info(f"[process_video_pipeline] start: project_id={project_id}")
     task_id = self.request.id
     logger.info(f"开始处理视频流水线: {project_id}, 任务ID: {task_id}")
     
@@ -359,3 +360,10 @@ def retry_processing_step(self, project_id: str, step: str, config: Dict[str, An
         )
         
         raise
+@celery_app.task(bind=True, name="tasks.add_numbers")
+def add_numbers(self, a, b):
+    print(f"Task {self.request.id} started: {a} + {b}")
+    time.sleep(5)  # 模拟耗时任务
+    result = a + b
+    print(f"Task {self.request.id} completed: {result}")
+    return result

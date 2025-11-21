@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 import shutil
 import logging
 from pathlib import Path
-
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from ..services.base import BaseService
 from ..repositories.project_repository import ProjectRepository
 from ..models.project import Project
@@ -115,39 +116,46 @@ class ProjectService(BaseService[Project, ProjectCreate, ProjectUpdate, ProjectR
             filter_dict = {k: v for k, v in filter_data.items() if v is not None}
         
         items, pagination_response = self.get_paginated(pagination, filter_dict)
-        
+        # logger.info(f"数据库的数据:{items}")
         # Convert to response schemas
         project_responses = []
-        for project in items:
-            # Get actual statistics for each project
-            from ..models.clip import Clip
-            from ..models.collection import Collection
-            from ..models.task import Task
-            
-            project_id = str(project.id)
-            total_clips = self.db.query(Clip).filter(Clip.project_id == project_id).count()
-            total_collections = self.db.query(Collection).filter(Collection.project_id == project_id).count()
-            total_tasks = self.db.query(Task).filter(Task.project_id == project_id).count()
-            
-            project_responses.append(ProjectResponse(
-                id=str(getattr(project, 'id', '')),
-                name=str(getattr(project, 'name', '')),
-                description=str(getattr(project, 'description', '')) if getattr(project, 'description', None) is not None else None,
-                project_type=ProjectType(getattr(project, 'project_type').value) if hasattr(project, 'project_type') and getattr(project, 'project_type', None) is not None else ProjectType.DEFAULT,
-                status=ProjectStatus(getattr(project, 'status').value) if hasattr(project, 'status') and getattr(project, 'status', None) is not None else ProjectStatus.PENDING,
-                source_url=project.project_metadata.get("source_url") if getattr(project, 'project_metadata', None) else None,
-                source_file=str(getattr(project, 'video_path', '')) if getattr(project, 'video_path', None) is not None else None,
-                video_path=str(getattr(project, 'video_path', '')) if getattr(project, 'video_path', None) is not None else None,  # 添加video_path字段供前端使用
-                thumbnail=getattr(project, 'thumbnail', None),  # 从数据库获取缩略图
-                settings=getattr(project, 'processing_config', {}) or {},
-                created_at=self._convert_utc_to_local(getattr(project, 'created_at', None)),
-                updated_at=self._convert_utc_to_local(getattr(project, 'updated_at', None)),
-                completed_at=self._convert_utc_to_local(getattr(project, 'completed_at', None)),
-                total_clips=total_clips,
-                total_collections=total_collections,
-                total_tasks=total_tasks
-            ))
-        
+        try:
+            for project in items:
+                # logger.info(f"处理项目: {project}")
+                # Get actual statistics for each project
+                from ..models.clip import Clip
+                from ..models.collection import Collection
+                from ..models.task import Task
+
+                project_id = str(project.id)
+                total_clips = self.db.query(Clip).filter(Clip.project_id == project_id).count()
+                total_collections = self.db.query(Collection).filter(Collection.project_id == project_id).count()
+                total_tasks = self.db.query(Task).filter(Task.project_id == project_id).count()
+                # logger.info(f"项目 {project_id} 统计: 切片={total_clips}, 合集={total_collections}, 任务={total_tasks}")
+                project_responses.append(ProjectResponse(
+                    id=str(getattr(project, 'id', '')),
+                    name=str(getattr(project, 'name', '')),
+                    description=str(getattr(project, 'description', '')) if getattr(project, 'description', None) is not None else None,
+                    project_type=ProjectType(getattr(project, 'project_type').value) if hasattr(project, 'project_type') and getattr(project, 'project_type', None) is not None else ProjectType.DEFAULT,
+                    status=ProjectStatus(getattr(project, 'status').value) if hasattr(project, 'status') and getattr(project, 'status', None) is not None else ProjectStatus.PENDING,
+                    source_url=project.project_metadata.get("source_url") if getattr(project, 'project_metadata', None) else None,
+                    source_file=str(getattr(project, 'video_path', '')) if getattr(project, 'video_path', None) is not None else None,
+                    video_path=str(getattr(project, 'video_path', '')) if getattr(project, 'video_path', None) is not None else None,  # 添加video_path字段供前端使用
+                    thumbnail=getattr(project, 'thumbnail', None),  # 从数据库获取缩略图
+                    settings=getattr(project, 'processing_config', {}) or {},
+                    created_at=self._convert_utc_to_local(getattr(project, 'created_at', None)),
+                    updated_at=self._convert_utc_to_local(getattr(project, 'updated_at', None)),
+                    completed_at=self._convert_utc_to_local(getattr(project, 'completed_at', None)),
+                    total_clips=total_clips,
+                    total_collections=total_collections,
+                    total_tasks=total_tasks
+                ))
+                # logger.info(f"项目 {project_id} 处理完成")
+        except Exception as e:
+            logger.error(f"❌ ProjectResponse 转换失败: project={project_id}, error={e}")
+            logger.exception(e)   # 打印完整 trace
+            raise e 
+        # logger.info(f"项目响应列表: {project_responses}")
         return ProjectListResponse(
             items=project_responses,
             pagination=pagination_response
@@ -202,17 +210,20 @@ class ProjectService(BaseService[Project, ProjectCreate, ProjectUpdate, ProjectR
         """将UTC时间转换为本地时间（SQLite存储时丢失了时区信息）"""
         if dt is None:
             return None
-        
-        from datetime import datetime, timezone
-        import pytz
-        
-        # 由于SQLite存储时丢失了时区信息，我们假设这些时间是UTC时间
-        # 将其转换为本地时间
-        local_tz = pytz.timezone('Asia/Shanghai')
-        utc_time = dt.replace(tzinfo=timezone.utc)
-        local_time = utc_time.astimezone(local_tz)
-        
-        return local_time
+
+        # 如果 dt 是字符串（某些 ORM 会返回 str）
+        if isinstance(dt, str):
+            try:
+                dt = datetime.fromisoformat(dt)
+            except Exception:
+                return None
+
+        # 如果没有 tzinfo，我们假定为 UTC（SQLite 默认行为）
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=ZoneInfo("UTC"))
+
+        # 转换为本地时区（上海）
+        return dt.astimezone(ZoneInfo("Asia/Shanghai"))
     
     def delete_project_with_files(self, project_id: str) -> bool:
         """

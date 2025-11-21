@@ -21,7 +21,13 @@ dayjs.locale('zh-cn')
 dayjs.tz.setDefault('Asia/Shanghai')
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <ConfigProvider locale={zhCN}>
+  <ConfigProvider locale={zhCN} theme={{
+    token: {
+      // Seed Token，影响范围大
+      colorPrimary: '#00b96b',
+      borderRadius: 2,
+    },
+  }}>
     <BrowserRouter>
       <App />
     </BrowserRouter>

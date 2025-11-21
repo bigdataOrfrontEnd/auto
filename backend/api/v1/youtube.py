@@ -111,6 +111,7 @@ async def create_youtube_download_task(request: YouTubeDownloadRequest):
     """创建YouTube视频下载任务 - 立即创建项目"""
     try:
         logger.info(f"创建YouTube下载任务: {request.url}")
+        logger.info(f"解析使用的浏览器: {request.browser}")
         
         # 先获取视频信息以获取缩略图
         import yt_dlp
@@ -122,7 +123,8 @@ async def create_youtube_download_task(request: YouTubeDownloadRequest):
         }
         
         if request.browser:
-            ydl_opts['cookiesfrombrowser'] = (request.browser.lower(),)
+            # request.browser.lower()
+            ydl_opts['cookiesfrombrowser'] = (request.browser.lower(),'default')
         
         def extract_info_sync(url, ydl_opts):
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:

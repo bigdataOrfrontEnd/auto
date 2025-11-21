@@ -287,13 +287,13 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onDelete, onRetry, o
                           isImporting ? 'importing' : project.status
   
   // 调试信息
-  console.log('ProjectCard Debug:', {
-    projectId: project.id,
-    projectStatus: project.status,
-    isImporting,
-    normalizedStatus,
-    processingConfig: project.processing_config
-  })
+  // console.log('ProjectCard Debug:', {
+  //   projectId: project.id,
+  //   projectStatus: project.status,
+  //   isImporting,
+  //   normalizedStatus,
+  //   processingConfig: project.processing_config
+  // })
   
   // 计算进度百分比
   const progressPercent = project.status === 'completed' ? 100 : 
@@ -305,19 +305,24 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onDelete, onRetry, o
 
   const handleRetry = async () => {
     if (isRetrying) return
+    console.log("isRetrying");
     
     setIsRetrying(true)
     try {
       // 对于PENDING状态的项目，使用startProcessing；对于其他状态，使用retryProcessing
       if (project.status === 'pending') {
+        console.log("startProcessing");
+        
         await projectApi.startProcessing(project.id)
       } else {
+        console.log("retryProcessing");
+        
         await projectApi.retryProcessing(project.id)
       }
       // 移除重复的toast显示，让父组件统一处理
-      if (onRetry) {
-        onRetry(project.id)
-      }
+      // if (onRetry) {
+      //   onRetry(project.id)
+      // }
     } catch (error) {
       console.error('重试失败:', error)
       message.error('重试失败，请稍后再试')

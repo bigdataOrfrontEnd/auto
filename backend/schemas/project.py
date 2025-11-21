@@ -61,9 +61,9 @@ class ProjectResponse(BaseSchema):
     video_path: Optional[str] = Field(description="Video file path for frontend compatibility")
     thumbnail: Optional[str] = Field(description="Project thumbnail (base64 encoded)")
     settings: dict = Field(description="Project settings")
-    created_at: datetime = Field(description="Creation timestamp")
-    updated_at: datetime = Field(description="Last update timestamp")
-    completed_at: Optional[datetime] = Field(description="Completion timestamp")
+    created_at: Optional[datetime] = Field(default=None, description="Creation timestamp")
+    updated_at: Optional[datetime] = Field(default=None, description="Last update timestamp")
+    completed_at: Optional[datetime] = Field(default=None, description="Completion timestamp")
     
     class Config:
         json_encoders = {

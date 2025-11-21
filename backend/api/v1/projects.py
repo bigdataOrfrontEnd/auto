@@ -11,7 +11,7 @@ from backend.core.database import get_db
 from backend.services.project_service import ProjectService
 from backend.services.processing_service import ProcessingService
 from backend.services.websocket_notification_service import WebSocketNotificationService
-from backend.tasks.processing import process_video_pipeline
+from backend.tasks.processing import process_video_pipeline,add_numbers
 from backend.core.websocket_manager import manager as websocket_manager
 from backend.schemas.project import (
     ProjectCreate, ProjectUpdate, ProjectResponse, ProjectListResponse, ProjectFilter,
@@ -217,7 +217,7 @@ async def get_projects(
                 project_type=project_type,
                 search=search
             )
-        
+        logger.info(f"Pagination parameters: {pagination}")
         return project_service.get_projects_paginated(pagination, filters)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -442,7 +442,9 @@ async def start_processing(
             input_video_path=str(video_path),
             input_srt_path=str(srt_path) if srt_path else None
         )
-        
+        task = add_numbers.delay(3, 5)
+        logger.info("Task submitted!")
+        logger.info(f"Task ID:{task.id}" )
         # 创建处理任务记录
         task_result = processing_service._create_processing_task(
             project_id=project_id,
@@ -610,6 +612,7 @@ async def retry_processing(
             input_video_path=str(video_path),
             input_srt_path=srt_path_str
         )
+       
         
         # 创建新的处理任务记录
         from ...models.task import TaskType

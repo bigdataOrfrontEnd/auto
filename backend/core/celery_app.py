@@ -31,7 +31,7 @@ class CeleryConfig:
     
     # 任务配置
     task_always_eager = os.getenv('CELERY_ALWAYS_EAGER', 'False').lower() == 'true'  # 生产环境异步执行
-    task_eager_propagates = True
+    task_eager_propagates = False
     
     # 工作进程配置
     worker_prefetch_multiplier = 1
